@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\AdminActivityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,7 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Request $request, AdminActivityLogger $activityLogger): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -23,6 +25,17 @@ class AuthController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+            $admin = User::query()->where('email', $credentials['email'])->where('role', 'admin')->first();
+            if ($admin !== null) {
+                $activityLogger->record(
+                    $admin,
+                    'admin.login_failed',
+                    'Percobaan login admin gagal.',
+                    User::class,
+                    $admin->id,
+                );
+            }
+
             return back()->withErrors(['email' => 'Email atau kata sandi tidak sesuai.'])->onlyInput('email');
         }
 
@@ -47,11 +60,35 @@ class AuthController extends Controller
 
         $destination = $user->role === 'admin' ? route('admin.dashboard') : route('dashboard');
 
+        if ($user->role === 'admin') {
+            $activityLogger->record(
+                $user,
+                $user->admin_two_factor_confirmed_at ? 'admin.password_verified' : 'admin.login',
+                $user->admin_two_factor_confirmed_at
+                    ? 'Kata sandi admin terverifikasi; menunggu kode autentikator.'
+                    : 'Admin berhasil masuk.',
+                User::class,
+                $user->id,
+                ['remember' => $request->boolean('remember')],
+            );
+
+            if ($user->admin_two_factor_confirmed_at !== null) {
+                $request->session()->forget('admin_two_factor_verified_for');
+
+                return redirect()->route('admin.security.two-factor.challenge');
+            }
+        }
+
         return redirect()->to($destination);
     }
 
-    public function logout(Request $request): RedirectResponse
+    public function logout(Request $request, AdminActivityLogger $activityLogger): RedirectResponse
     {
+        $user = $request->user();
+        if ($user?->role === 'admin') {
+            $activityLogger->record($user, 'admin.logout', 'Admin keluar dari panel.', User::class, $user->id);
+        }
+
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

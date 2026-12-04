@@ -58,6 +58,13 @@ class DeliveryTrackingSnapshot
         ];
     }
 
+    public function estimatedArrivalFor(FoodOrder $order): ?Carbon
+    {
+        $destination = $this->destinationCoordinates($order);
+
+        return $this->estimatedArrivalAt($order, $destination['latitude'], $destination['longitude']);
+    }
+
     /** @return array{latitude: ?float, longitude: ?float, source: string} */
     private function destinationCoordinates(FoodOrder $order): array
     {

@@ -11,6 +11,7 @@ use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Restaurant;
+use App\Models\WebhookEvent;
 use App\Services\DeliveryEtaCalculator;
 use App\Services\DeliveryFeeCalculator;
 use App\Services\GeoDistanceCalculator;
@@ -213,7 +214,9 @@ class OrderController extends Controller
 
             try {
                 $session = $gateway->create($foodOrder);
-            } catch (\Throwable) {
+            } catch (\Throwable $exception) {
+                report($exception);
+
                 return response()->json(['message' => 'Gateway pembayaran belum dapat membuat sesi. Coba lagi sebentar.'], 502);
             }
             $sessionId = $session['session_id'] ?? $session['payment_session_id'] ?? $session['id'] ?? null;
@@ -296,6 +299,19 @@ class OrderController extends Controller
         $data = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
         $sessionId = $data['session_id'] ?? $data['payment_session_id'] ?? $data['id'] ?? null;
         $referenceId = $data['reference_id'] ?? null;
+        try {
+            WebhookEvent::query()->create([
+                'source' => 'payment',
+                'event' => mb_substr($event, 0, 120),
+                'reference' => is_scalar($referenceId) ? mb_substr((string) $referenceId, 0, 120) : null,
+                'verified' => true,
+                'status_code' => 200,
+                'payload_hash' => hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: ''),
+                'received_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         if (! is_string($sessionId) || $sessionId === '' || ! in_array($event, ['payment_session.completed', 'payment_session.expired'], true)) {
             return response()->json(['received' => true, 'ignored' => true]);
@@ -325,7 +341,7 @@ class OrderController extends Controller
                     return;
                 }
 
-                if ($lockedPayment->status === 'paid') {
+                if (in_array($lockedPayment->status, ['paid', 'refunded'], true)) {
                     return;
                 }
 

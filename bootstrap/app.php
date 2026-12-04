@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AuthenticateApiToken;
+use App\Http\Middleware\RequireAdminPermission;
+use App\Http\Middleware\RequireAdminTwoFactor;
 use App\Http\Middleware\RequireRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -17,6 +19,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'api.token' => AuthenticateApiToken::class,
+            'admin.permission' => RequireAdminPermission::class,
+            'admin.two_factor' => RequireAdminTwoFactor::class,
             'role' => RequireRole::class,
         ]);
     })

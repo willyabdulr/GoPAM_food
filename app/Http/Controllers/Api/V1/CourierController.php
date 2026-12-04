@@ -16,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class CourierController extends Controller
 {
+    private const ACTIVE_ASSIGNMENT_STATUSES = ['ready_for_pickup', 'picked_up'];
+
     public function profile(Request $request): JsonResponse
     {
         return response()->json(['data' => $this->profileData($this->courier($request))]);
@@ -50,13 +52,39 @@ class CourierController extends Controller
     public function orders(Request $request): JsonResponse
     {
         $courier = $this->courier($request);
+
+        $activeAssignments = FoodOrder::query()
+            ->where('courier_id', $courier->id)
+            ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+            ->get(['user_id', 'restaurant_id', 'delivery_address']);
+        $activeRoute = $activeAssignments->first();
+        $activeRouteIsConsistent = $activeRoute !== null
+            && $activeAssignments->every(fn (FoodOrder $order): bool => $order->user_id === $activeRoute->user_id
+                && $order->restaurant_id === $activeRoute->restaurant_id
+                && $order->delivery_address === $activeRoute->delivery_address
+            );
+
         $orders = FoodOrder::query()
-            ->where(function ($query) use ($courier): void {
-                $query->where('courier_id', $courier->id)
-                    ->whereIn('status', ['ready_for_pickup', 'picked_up']);
-            })
-            ->orWhere(function ($query): void {
-                $query->whereNull('courier_id')->where('status', 'ready_for_pickup');
+            ->where(function ($query) use ($courier, $activeAssignments, $activeRoute, $activeRouteIsConsistent): void {
+                $query->where(function ($assigned) use ($courier): void {
+                    $assigned->where('courier_id', $courier->id)
+                        ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES);
+                });
+
+                if ($activeAssignments->isEmpty()) {
+                    $query->orWhere(function ($available): void {
+                        $available->whereNull('courier_id')
+                            ->where('status', 'ready_for_pickup');
+                    });
+                } elseif ($activeRouteIsConsistent) {
+                    $query->orWhere(function ($available) use ($activeRoute): void {
+                        $available->whereNull('courier_id')
+                            ->where('status', 'ready_for_pickup')
+                            ->where('user_id', $activeRoute->user_id)
+                            ->where('restaurant_id', $activeRoute->restaurant_id)
+                            ->where('delivery_address', $activeRoute->delivery_address);
+                    });
+                }
             })
             ->with(['restaurant', 'items', 'courier', 'events'])
             ->latest('id')
@@ -70,14 +98,35 @@ class CourierController extends Controller
         $courier = $this->courier($request);
 
         DB::transaction(function () use ($courier, $foodOrder, $request): void {
+            $lockedCourier = Courier::query()->whereKey($courier->id)->lockForUpdate()->firstOrFail();
             $lockedOrder = FoodOrder::query()->whereKey($foodOrder->id)->lockForUpdate()->firstOrFail();
 
-            if (! $courier->is_available || $lockedOrder->status !== 'ready_for_pickup' || $lockedOrder->courier_id !== null) {
-                abort(409, 'Pesanan sudah diambil kurir lain atau akun kurir sedang bertugas.');
+            if ($lockedOrder->status !== 'ready_for_pickup' || $lockedOrder->courier_id !== null) {
+                abort(409, 'Pesanan sudah diambil kurir lain atau tidak lagi tersedia.');
+            }
+
+            $activeAssignments = FoodOrder::query()
+                ->where('courier_id', $lockedCourier->id)
+                ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+                ->get(['user_id', 'restaurant_id', 'delivery_address']);
+
+            if ($activeAssignments->isEmpty()) {
+                if (! $lockedCourier->is_available) {
+                    abort(409, 'Kurir sedang tidak tersedia untuk mengambil pesanan baru.');
+                }
+            } else {
+                $sameRoute = $activeAssignments->every(fn (FoodOrder $activeOrder): bool => $activeOrder->user_id === $lockedOrder->user_id
+                    && $activeOrder->restaurant_id === $lockedOrder->restaurant_id
+                    && $activeOrder->delivery_address === $lockedOrder->delivery_address
+                );
+
+                if (! $sameRoute) {
+                    abort(409, 'Selesaikan pesanan aktif terlebih dahulu. Kurir hanya dapat menerima pesanan tambahan dari pelanggan, alamat, dan restoran yang sama.');
+                }
             }
 
             $lockedOrder->forceFill(['courier_id' => $courier->id])->save();
-            $courier->forceFill(['is_available' => false])->save();
+            $lockedCourier->forceFill(['is_available' => false])->save();
             OrderEvent::query()->create([
                 'food_order_id' => $lockedOrder->id,
                 'user_id' => $request->user()->id,
@@ -171,8 +220,13 @@ class CourierController extends Controller
             }
 
             if ($nextStatus === 'delivered') {
+                $hasRemainingActiveOrders = FoodOrder::query()
+                    ->where('courier_id', $lockedCourier->id)
+                    ->whereIn('status', self::ACTIVE_ASSIGNMENT_STATUSES)
+                    ->exists();
+
                 $lockedCourier->forceFill([
-                    'is_available' => true,
+                    'is_available' => ! $hasRemainingActiveOrders,
                     'completed_deliveries' => $lockedCourier->completed_deliveries + 1,
                 ])->save();
             }

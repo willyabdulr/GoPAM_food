@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ApiToken;
 use App\Models\Courier;
 use App\Models\User;
+use App\Services\EmailDeliveryStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -34,7 +36,7 @@ class AuthController extends Controller
 
         $role = $data['role'] ?? 'customer';
 
-        return DB::transaction(function () use ($data, $role, $request): JsonResponse {
+        $user = DB::transaction(function () use ($data, $role): User {
             $user = User::query()->create([
                 'name' => trim($data['name']),
                 'email' => $data['email'],
@@ -55,11 +57,28 @@ class AuthController extends Controller
                 ]);
             }
 
-            return $this->issueToken(
-                $user,
-                $request->string('device_name')->toString() ?: 'GoPAM Android',
-            );
+            return $user;
         });
+
+        $mailStatus = app(EmailDeliveryStatus::class)->details();
+        $notificationAccepted = false;
+        try {
+            $user->sendEmailVerificationNotification();
+            $notificationAccepted = true;
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        return response()->json([
+            'message' => 'Akun berhasil dibuat. Verifikasi email sebelum masuk ke GoPAM.',
+            'data' => [
+                'requires_email_verification' => true,
+                'email' => $user->email,
+                'email_sent' => $mailStatus['configured'] && $notificationAccepted,
+                'email_delivery_configured' => $mailStatus['configured'],
+                'email_delivery_mode' => $mailStatus['local_log'] ? 'local_log' : $mailStatus['mailer'],
+            ],
+        ], 201);
     }
 
     public function login(Request $request): JsonResponse
@@ -82,6 +101,19 @@ class AuthController extends Controller
 
         if ($user->role === 'admin') {
             throw ValidationException::withMessages(['email' => ['Akun administrator hanya dapat masuk melalui pusat admin web.']]);
+        }
+
+        if (in_array($user->role, ['customer', 'courier'], true) && ! $user->hasVerifiedEmail()) {
+            $mailStatus = app(EmailDeliveryStatus::class)->details();
+
+            return response()->json([
+                'code' => 'email_not_verified',
+                'message' => 'Verifikasi email terlebih dahulu sebelum masuk.',
+                'data' => [
+                    'email_delivery_configured' => $mailStatus['configured'],
+                    'email_delivery_mode' => $mailStatus['local_log'] ? 'local_log' : $mailStatus['mailer'],
+                ],
+            ], 403);
         }
 
         return $this->issueToken($user, $data['device_name'] ?? 'Android');

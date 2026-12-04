@@ -22,7 +22,7 @@
     <div class="panel-heading admin-list-heading"><div><h2>Pesanan platform</h2><p>{{ number_format($orders->total()) }} pesanan ditemukan.</p></div></div>
     <div class="table-scroll">
         <table>
-            <thead><tr><th>PESANAN</th><th>PELANGGAN</th><th>RESTORAN / PEMILIK</th><th>KURIR</th><th>PEMBAYARAN</th><th>STATUS</th></tr></thead>
+            <thead><tr><th>PESANAN</th><th>PELANGGAN</th><th>RESTORAN / PEMILIK</th><th>KURIR</th><th>PEMBAYARAN</th><th>STATUS</th><th>DETAIL</th></tr></thead>
             <tbody>
                 @forelse ($orders as $order)
                     <tr>
@@ -32,9 +32,10 @@
                         <td>{{ $order->courier?->name ?? 'Belum ditugaskan' }}<span class="cell-subtitle">{{ $order->courier?->user?->phone }}</span></td>
                         <td><strong>Rp{{ number_format((int) $order->grand_total, 0, ',', '.') }}</strong><span class="cell-subtitle">{{ strtoupper($order->payment_method) }} · {{ strtoupper($order->payment_status) }}</span></td>
                         <td><span class="status-pill status-{{ $order->status }}">{{ str_replace('_', ' ', $order->status) }}</span></td>
+                        <td><a class="button button-outline button-small" href="{{ route('admin.orders.show', $order) }}">Buka detail</a></td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="table-empty">Belum ada pesanan.</td></tr>
+                    <tr><td colspan="7" class="table-empty">Belum ada pesanan.</td></tr>
                 @endforelse
             </tbody>
         </table>

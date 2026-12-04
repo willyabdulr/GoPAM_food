@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Courier;
 use App\Models\CourierPayout;
 use App\Models\CourierPayoutAccount;
+use App\Models\WebhookEvent;
 use App\Services\CourierPayoutChannels;
+use App\Services\RestaurantWalletService;
 use App\Services\XenditPayoutGateway;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -317,12 +319,27 @@ class CourierWalletController extends Controller
             return response()->json(['message' => 'Data webhook payout tidak lengkap.'], 422);
         }
 
+        try {
+            $payload = $request->all();
+            WebhookEvent::query()->create([
+                'source' => 'payout',
+                'event' => mb_substr((string) $request->input('event', ''), 0, 120),
+                'reference' => mb_substr((string) $data['reference_id'], 0, 120),
+                'verified' => true,
+                'status_code' => 200,
+                'payload_hash' => hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: ''),
+                'received_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
         $payout = CourierPayout::query()
             ->where('reference_id', $data['reference_id'])
             ->when(isset($data['payout_id']), fn ($query) => $query->orWhere('provider_payout_id', $data['payout_id']))
             ->first();
         if ($payout === null) {
-            $restaurantPayout = app(\App\Services\RestaurantWalletService::class)->applyWebhook(
+            $restaurantPayout = app(RestaurantWalletService::class)->applyWebhook(
                 $data,
                 (string) $request->input('event', ''),
             );

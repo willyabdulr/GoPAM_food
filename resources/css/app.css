@@ -351,6 +351,78 @@ td strong { font-weight: 650; }
 .profile-field-wide { grid-column: 1 / -1; }
 .profile-location-map { height: 300px; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #e8ebe5; }
 .profile-actions { display: flex; justify-content: flex-end; padding-top: 5px; }
+.report-toolbar { margin: 14px 0; }
+.report-toolbar > p { margin: 10px 0 0; color: var(--muted); font-size: 9px; }
+.report-date-form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 9px; }
+.report-date-form label { display: grid; gap: 5px; color: #62675f; font-size: 9px; font-weight: 650; }
+.report-date-form input { min-height: 36px; border: 1px solid var(--line); border-radius: 7px; padding: 0 9px; background: #fff; color: var(--ink); font: inherit; font-size: 10px; }
+.report-date-form input:focus { outline: 0; border-color: #c9aab5; box-shadow: 0 0 0 3px rgba(107,32,56,.07); }
+.report-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.report-sheets-panel { margin-top: 14px; }
+.report-sheet-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.report-sheet-grid article { min-height: 67px; display: grid; align-content: center; gap: 5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.report-sheet-grid strong { font-size: 10px; }
+.report-sheet-grid span { color: var(--muted); font-size: 8px; line-height: 1.5; }
+.report-privacy-note { margin: 12px 0 0; color: var(--muted); font-size: 8px; }
+.report-csv-panel, .webhook-health-panel { margin-top: 14px; }
+.report-csv-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.health-overview { display: flex; align-items: center; gap: 13px; margin-bottom: 13px; border-left: 3px solid var(--green); }
+.health-overview-warning { border-left-color: #c4871b; }
+.health-overview-error { border-left-color: #bd3945; }
+.health-overview-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #e8f4ef; color: var(--green); font-weight: 750; }
+.health-overview-warning .health-overview-icon { background: #fff3d9; color: #9a6813; }
+.health-overview-error .health-overview-icon { background: #fbe9eb; color: #a52d39; }
+.health-overview strong { font-size: 12px; }
+.health-overview p, .health-check-card p { margin: 5px 0 0; color: var(--muted); font-size: 9px; line-height: 1.6; }
+.health-check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.health-check-card { border-top: 2px solid var(--green); }
+.health-check-warning { border-top-color: #c4871b; }
+.health-check-error { border-top-color: #bd3945; }
+.health-check-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.health-check-heading h2 { margin: 0; font-size: 12px; }
+.health-check-heading .status-pill { white-space: nowrap; }
+.finance-filters { align-items: flex-end; }
+.finance-date-filter { display: grid; gap: 4px; color: var(--muted); font-size: 8px; }
+.finance-date-filter input { min-height: 35px; border: 1px solid var(--line); border-radius: 7px; padding: 0 8px; color: var(--ink); font: inherit; }
+.finance-date-filter input:focus { outline: 0; border-color: #c9aab5; }
+.payout-follow-up { min-width: 125px; }
+.payout-follow-up summary { color: var(--wine); cursor: pointer; font-size: 9px; font-weight: 650; }
+.payout-follow-up form { display: grid; min-width: 190px; gap: 5px; margin-top: 6px; }
+.payout-follow-up textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; font-size: 9px; }
+.account-access-panel { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; margin-top: 14px; }
+.account-access-panel .panel-heading { grid-column: 1 / -1; margin-bottom: 0; }
+.account-access-panel > p { margin: 0; }
+.security-panel { max-width: 680px; }
+.security-status { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 8px; background: #edf6f1; }
+.security-status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
+.security-status-dot-off { background: #c4871b; }
+.security-status strong, .security-status small { display: block; }
+.security-status strong { font-size: 11px; }
+.security-status small, .security-help { margin-top: 4px; color: var(--muted); font-size: 9px; }
+.security-secret-block { display: grid; gap: 7px; margin-top: 15px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fbfaf7; }
+.security-secret-block > span { font-size: 9px; font-weight: 700; }
+.security-secret-block code { overflow-wrap: anywhere; color: var(--wine); font-size: 14px; letter-spacing: 1.5px; }
+.security-secret-block small, .security-steps { color: var(--muted); font-size: 9px; line-height: 1.7; }
+.security-steps { padding-left: 20px; }
+.security-form { display: grid; gap: 10px; margin-top: 13px; }
+.security-form .profile-field { display: grid; gap: 5px; }
+.security-form input, .security-form select, .security-form textarea { width: 100%; min-height: 37px; border: 1px solid var(--line); border-radius: 7px; padding: 8px; color: var(--ink); font: inherit; font-size: 10px; }
+.order-admin-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 13px; }
+.order-admin-lines { display: grid; gap: 8px; }
+.order-admin-lines > div { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 9px; }
+.order-admin-lines strong { color: var(--ink); }
+.order-admin-lines .order-admin-total { padding-top: 9px; border-top: 1px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 700; }
+.order-admin-details { display: grid; gap: 10px; margin: 0; }
+.order-admin-details > div { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 9px; font-size: 9px; }
+.order-admin-details dt { color: var(--muted); }
+.order-admin-details dd { margin: 0; overflow-wrap: anywhere; }
+.order-admin-details small { display: block; margin-top: 3px; color: var(--muted); }
+.order-admin-note { margin: 12px 0 0; padding: 9px; border-radius: 7px; background: #fbfaf7; font-size: 9px; }
+.order-admin-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 13px; }
+.order-admin-actions > .panel { align-self: start; }
+.order-admin-actions .info-strip { display: flex; gap: 8px; padding: 9px; border-radius: 7px; background: #fff5e4; font-size: 9px; }
+.order-admin-actions .info-strip p { margin: 4px 0 0; color: var(--muted); }
+.order-admin-actions .admin-checkbox { align-items: flex-start; line-height: 1.5; }
 .history-check { color: var(--green); font-size: 12px; }
 .empty-delivery { display: grid; justify-items: center; padding: 38px 18px; text-align: center; }
 .empty-delivery-icon { display: grid; width: 45px; height: 45px; place-items: center; border-radius: 50%; background: var(--wine-soft); color: var(--wine); font-size: 24px; }
@@ -394,6 +466,10 @@ td strong { font-weight: 650; }
     .dashboard-panels { grid-template-columns: minmax(0, 1.4fr) minmax(230px, .9fr); }
     .delivery-layout { grid-template-columns: minmax(0, 1.4fr) minmax(250px, .9fr); }
     .wallet-panels { grid-template-columns: 1fr; }
+    .report-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .report-sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .health-check-grid { grid-template-columns: 1fr; }
+    .order-admin-grid, .order-admin-actions { grid-template-columns: 1fr; }
 }
 @media (max-width: 650px) {
     .topbar { flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
@@ -442,5 +518,10 @@ td strong { font-weight: 650; }
     .delivery-history-list > div > small { display: none; }
     .delivery-detail { order: -1; }
     .delivery-live-map { height: 245px; }
+    .report-date-form { align-items: stretch; flex-direction: column; }
+    .report-date-form label, .report-date-form input, .report-date-form .button { width: 100%; }
+    .report-sheet-grid { grid-template-columns: 1fr; }
+    .report-csv-actions, .account-access-panel { display: grid; grid-template-columns: 1fr; }
+    .account-access-panel .panel-heading { grid-column: auto; }
     .login-card { padding: 23px; }
 }

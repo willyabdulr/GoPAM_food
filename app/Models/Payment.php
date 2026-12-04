@@ -12,11 +12,17 @@ class Payment extends Model
 
     protected $fillable = [
         'food_order_id', 'reference', 'method', 'amount', 'status', 'provider', 'metadata', 'paid_at',
+        'refunded_at', 'refund_reference',
     ];
 
     protected function casts(): array
     {
-        return ['amount' => 'integer', 'metadata' => 'array', 'paid_at' => 'datetime'];
+        return [
+            'amount' => 'integer',
+            'metadata' => 'array',
+            'paid_at' => 'datetime',
+            'refunded_at' => 'datetime',
+        ];
     }
 
     public function order(): BelongsTo

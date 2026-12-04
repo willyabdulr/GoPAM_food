@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CourierController;
 use App\Http\Controllers\Api\V1\CourierWalletController;
+use App\Http\Controllers\Api\V1\EmailVerificationController;
 use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\PartnerController;
@@ -13,6 +14,8 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function (): void {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/auth/email/verification-notification', [EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:3,1');
     Route::post('/webhooks/xendit/payments', [OrderController::class, 'paymentWebhook'])->middleware('throttle:120,1');
     Route::post('/webhooks/xendit/payouts', [CourierWalletController::class, 'webhook'])->middleware('throttle:120,1');
     Route::get('/restaurants', [RestaurantController::class, 'index']);

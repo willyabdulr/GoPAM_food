@@ -49,6 +49,25 @@
         </div>
     </section>
 
+    <section class="panel profile-edit-panel" data-account-role-section="admin" @if ($selectedRole !== 'admin') hidden @endif>
+        <div class="panel-heading"><div><h2>Akses administrator</h2><p>Berikan izin sesuai tanggung jawab admin.</p></div></div>
+        <div class="profile-edit-form">
+            <label class="profile-field profile-field-wide">Tingkat akses
+                <select name="admin_role">
+                    @foreach ($adminRoles as $adminRole)
+                        <option value="{{ $adminRole }}" @selected(old('admin_role', $user->admin_role ?? 'platform_admin') === $adminRole)>
+                            {{ match ($adminRole) { 'platform_admin' => 'Admin utama · semua izin', 'operations_admin' => 'Admin operasional', 'finance_admin' => 'Admin keuangan', default => 'Admin dukungan · hanya baca' } }}
+                        </option>
+                    @endforeach
+                </select>
+                <small>Admin utama dapat mengelola tingkat akses. Perubahan akses mencabut sesi dan token.</small>
+            </label>
+            @if ($editing)
+                <div class="profile-field profile-field-wide"><span>Status autentikasi dua langkah</span><small>{{ $user->admin_two_factor_confirmed_at ? 'Aktif sejak '.$user->admin_two_factor_confirmed_at->format('d M Y H:i') : 'Belum diaktifkan' }}</small></div>
+            @endif
+        </div>
+    </section>
+
     <section class="panel profile-edit-panel" data-account-role-section="restaurant_owner" @if ($selectedRole !== 'restaurant_owner') hidden @endif>
         <div class="panel-heading"><div><h2>Profil restoran</h2><p>Isi bagian ini jika peran akun adalah pemilik restoran.</p></div></div>
         <div class="profile-edit-form">
@@ -97,4 +116,19 @@
         <button class="button button-primary" type="submit">{{ $editing ? 'Simpan perubahan' : 'Buat akun' }}</button>
     </div>
 </form>
+
+@if ($editing)
+    <section class="panel profile-edit-panel account-access-panel">
+        <div class="panel-heading"><div><h2>Cabut akses perangkat</h2><p>Cabut token API dan sesi web akun tanpa menghapus akun.</p></div></div>
+        <p class="muted-copy">Token API: {{ $apiTokenCount }} · Sesi web: {{ $sessionCount === null ? 'driver sesi bukan database' : $sessionCount }}</p>
+        <form method="POST" action="{{ route('admin.accounts.revoke-access', $user) }}" onsubmit="return confirm('Cabut semua token API dan sesi web akun ini?')">
+            @csrf<button class="button button-outline" type="submit">Cabut sesi dan token</button>
+        </form>
+        @if ($user->role === 'admin' && $user->admin_two_factor_confirmed_at)
+            <form method="POST" action="{{ route('admin.accounts.reset-two-factor', $user) }}" onsubmit="return confirm('Reset autentikasi dua langkah akun admin ini?')">
+                @csrf<button class="button button-danger" type="submit">Reset 2FA admin</button>
+            </form>
+        @endif
+    </section>
+@endif
 @endsection
