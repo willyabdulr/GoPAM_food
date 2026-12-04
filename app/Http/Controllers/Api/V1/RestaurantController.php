@@ -18,6 +18,11 @@ class RestaurantController extends Controller
                 'orders as active_orders_count' => fn ($query) => $query->whereIn('status', ['confirmed', 'preparing', 'ready_for_pickup']),
             ])
             ->with(['menuItems' => fn ($query) => $query->where('is_available', true)->where('stock', '>', 0)->orderBy('name')])
+            ->with(['promotions' => fn ($query) => $query
+                ->where('is_active', true)
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>=', now())
+                ->withCount(['orders as redeemed_count' => fn ($orders) => $orders->whereNotIn('status', ['awaiting_payment', 'cancelled'])])])
             ->orderBy('name')
             ->paginate(min($request->integer('per_page', 20), 50));
 
@@ -31,6 +36,11 @@ class RestaurantController extends Controller
         ]);
         $restaurant->load([
             'menuItems' => fn ($query) => $query->where('is_available', true)->orderBy('category')->orderBy('name'),
+            'promotions' => fn ($query) => $query
+                ->where('is_active', true)
+                ->where('starts_at', '<=', now())
+                ->where('ends_at', '>=', now())
+                ->withCount(['orders as redeemed_count' => fn ($orders) => $orders->whereNotIn('status', ['awaiting_payment', 'cancelled'])]),
         ]);
 
         return (new RestaurantResource($restaurant))->response();

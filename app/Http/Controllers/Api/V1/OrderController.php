@@ -11,6 +11,7 @@ use App\Models\OrderEvent;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\Restaurant;
+use App\Models\RestaurantPromotion;
 use App\Models\WebhookEvent;
 use App\Services\DeliveryEtaCalculator;
 use App\Services\DeliveryFeeCalculator;
@@ -102,6 +103,46 @@ class OrderController extends Controller
                 ];
             }
 
+            $promotion = null;
+            $discountAmount = 0;
+            if (isset($data['promotion_id'])) {
+                $promotion = RestaurantPromotion::query()
+                    ->whereKey($data['promotion_id'])
+                    ->where('restaurant_id', $restaurant->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($promotion === null || ! $promotion->is_active
+                    || $promotion->starts_at->isFuture() || $promotion->ends_at->isPast()) {
+                    throw ValidationException::withMessages([
+                        'promotion_id' => ['Promo tidak tersedia atau sudah berakhir. Muat ulang daftar promo.'],
+                    ]);
+                }
+
+                if ($itemSubtotal < $promotion->minimum_subtotal) {
+                    throw ValidationException::withMessages([
+                        'promotion_id' => ['Subtotal belum memenuhi minimum penggunaan promo.'],
+                    ]);
+                }
+
+                $redeemedCount = $promotion->orders()
+                    ->whereNotIn('status', ['awaiting_payment', 'cancelled'])
+                    ->count();
+                if ($promotion->usage_limit !== null && $redeemedCount >= $promotion->usage_limit) {
+                    throw ValidationException::withMessages([
+                        'promotion_id' => ['Kuota promo sudah habis.'],
+                    ]);
+                }
+
+                $discountAmount = $promotion->discount_type === 'percentage'
+                    ? (int) round($itemSubtotal * $promotion->discount_value / 100)
+                    : $promotion->discount_value;
+                if ($promotion->maximum_discount !== null) {
+                    $discountAmount = min($discountAmount, $promotion->maximum_discount);
+                }
+                $discountAmount = min($discountAmount, $itemSubtotal);
+            }
+
             $deliveryQuote = $feeCalculator->quote(
                 $restaurant,
                 (float) $data['delivery_latitude'],
@@ -127,11 +168,14 @@ class OrderController extends Controller
                 'delivery_distance_km' => $deliveryQuote['distance_km'],
                 'courier_earning' => $deliveryQuote['courier_earning'],
                 'customer_note' => $data['customer_note'] ?? null,
+                'promotion_id' => $promotion?->id,
+                'promotion_title' => $promotion?->title,
+                'promotion_code' => $promotion?->code,
                 'item_subtotal' => $itemSubtotal,
                 'delivery_fee' => $deliveryFee,
                 'service_fee' => $serviceFee,
-                'discount_amount' => 0,
-                'grand_total' => $itemSubtotal + $deliveryFee + $serviceFee,
+                'discount_amount' => $discountAmount,
+                'grand_total' => $itemSubtotal - $discountAmount + $deliveryFee + $serviceFee,
                 'eta_minute' => $eta['eta_minute'],
                 'eta_latest' => $eta['eta_latest'],
                 'status' => 'awaiting_payment',

@@ -128,6 +128,14 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .chart-column { min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
 .chart-bar { width: min(28px, 72%); min-height: 6px; border-radius: 5px 5px 0 0; background: #ead8de; }
 .chart-bar-current { background: var(--wine); }
+.chart-bar-loss { background: #bd554f; }
+.finance-chart-note { margin: 8px 0 0; color: var(--muted); font-size: 8px; line-height: 1.5; }
+.admin-daily-chart-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.admin-daily-chart { min-width: 0; padding: 13px; }
+.admin-daily-chart .chart { grid-template-columns: 36px minmax(0, 1fr); gap: 4px; }
+.admin-daily-chart .chart-bars { gap: 5px; }
+.admin-daily-chart .chart-column > span { font-size: 7px; }
+.admin-chart-detail { display: block; max-width: 100%; overflow: hidden; color: var(--muted); font-size: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .chart-column > span { height: 16px; color: #8b8f86; font-size: 8px; white-space: nowrap; }
 .popular-list { display: grid; gap: 14px; padding-top: 7px; }
 .popular-row { display: flex; align-items: flex-start; gap: 9px; }

@@ -29,7 +29,7 @@ class RestaurantWalletService
             ->limit(30)
             ->get([
                 'id', 'code', 'customer_name', 'payment_method', 'item_subtotal',
-                'cod_restaurant_paid_at', 'delivered_at',
+                'discount_amount', 'cod_restaurant_paid_at', 'delivered_at',
             ]);
 
         return [
@@ -51,10 +51,22 @@ class RestaurantWalletService
                 'code' => $order->code,
                 'customer_name' => $order->customer_name,
                 'payment_method' => $order->payment_method,
-                'amount' => (int) $order->item_subtotal,
+                'amount' => max(0, (int) $order->item_subtotal - (int) $order->discount_amount),
+                'discount_amount' => (int) $order->discount_amount,
                 'settlement_type' => $order->payment_method === 'cash' ? 'cash' : 'digital',
                 'received_at' => ($order->cod_restaurant_paid_at ?? $order->delivered_at)?->toIso8601String(),
             ])->all(),
+            'expenses' => $restaurant->expenses()
+                ->latest('business_date')
+                ->latest('id')
+                ->limit(30)
+                ->get()
+                ->map(fn ($expense): array => [
+                    'id' => $expense->id,
+                    'business_date' => $expense->business_date->toDateString(),
+                    'description' => $expense->description,
+                    'amount' => (int) $expense->amount,
+                ])->all(),
             'payouts' => $restaurant->payouts()
                 ->with('payoutAccount')
                 ->latest('id')
@@ -70,8 +82,9 @@ class RestaurantWalletService
     {
         $cashReceipts = $restaurant->orders()->whereNotNull('cod_restaurant_paid_at');
         $digitalReceipts = $this->digitalReceipts($restaurant);
-        $cashReceived = (int) (clone $cashReceipts)->sum('item_subtotal');
-        $digitalReceived = (int) (clone $digitalReceipts)->sum('item_subtotal');
+        $netRestaurantIncome = DB::raw('item_subtotal - discount_amount');
+        $cashReceived = (int) (clone $cashReceipts)->sum($netRestaurantIncome);
+        $digitalReceived = (int) (clone $digitalReceipts)->sum($netRestaurantIncome);
         $payouts = $restaurant->payouts();
         $processing = (int) (clone $payouts)->where('status', 'processing')->sum('amount');
         $paid = (int) (clone $payouts)->where('status', 'succeeded')->sum('amount');
@@ -84,9 +97,9 @@ class RestaurantWalletService
             'processing_amount' => $processing,
             'paid_amount' => $paid,
             'today_received_total' => (int) (clone $cashReceipts)
-                ->whereDate('cod_restaurant_paid_at', today())->sum('item_subtotal')
+                ->whereDate('cod_restaurant_paid_at', today())->sum($netRestaurantIncome)
                 + (int) (clone $digitalReceipts)
-                    ->whereDate('delivered_at', today())->sum('item_subtotal'),
+                    ->whereDate('delivered_at', today())->sum($netRestaurantIncome),
             'received_order_count' => (clone $cashReceipts)->count() + (clone $digitalReceipts)->count(),
         ];
     }
@@ -97,12 +110,12 @@ class RestaurantWalletService
         $cashByDate = $restaurant->orders()
             ->whereNotNull('cod_restaurant_paid_at')
             ->whereBetween(DB::raw('DATE(cod_restaurant_paid_at)'), [$fromDate, $toDate])
-            ->selectRaw('DATE(cod_restaurant_paid_at) as receipt_date, SUM(item_subtotal) as receipt_total')
+            ->selectRaw('DATE(cod_restaurant_paid_at) as receipt_date, SUM(item_subtotal - discount_amount) as receipt_total')
             ->groupBy('receipt_date')
             ->pluck('receipt_total', 'receipt_date');
         $digitalByDate = $this->digitalReceipts($restaurant)
             ->whereBetween(DB::raw('DATE(delivered_at)'), [$fromDate, $toDate])
-            ->selectRaw('DATE(delivered_at) as receipt_date, SUM(item_subtotal) as receipt_total')
+            ->selectRaw('DATE(delivered_at) as receipt_date, SUM(item_subtotal - discount_amount) as receipt_total')
             ->groupBy('receipt_date')
             ->pluck('receipt_total', 'receipt_date');
         $totals = [];
@@ -115,6 +128,38 @@ class RestaurantWalletService
         }
 
         return $totals;
+    }
+
+    /** @return list<array{date: string, label: string, income: int, expenses: int, net: int}> */
+    public function dailyProfitLoss(Restaurant $restaurant, int $days = 7): array
+    {
+        $from = today()->subDays(max(0, $days - 1));
+        $to = today();
+        $fromDate = $from->toDateString();
+        $toDate = $to->toDateString();
+        $incomeByDate = $this->dailyReceivedTotals($restaurant, $fromDate, $toDate);
+        $expensesByDate = $restaurant->expenses()
+            ->whereBetween('business_date', [$fromDate, $toDate])
+            ->selectRaw('business_date, SUM(amount) as expenses_total')
+            ->groupBy('business_date')
+            ->pluck('expenses_total', 'business_date');
+
+        return collect(range(max(0, $days - 1), 0))
+            ->map(function (int $daysAgo) use ($incomeByDate, $expensesByDate): array {
+                $date = today()->subDays($daysAgo)->toDateString();
+                $income = (int) ($incomeByDate[$date] ?? 0);
+                $expenses = (int) ($expensesByDate[$date] ?? 0);
+
+                return [
+                    'date' => $date,
+                    'label' => today()->subDays($daysAgo)->locale('id')->translatedFormat('d M'),
+                    'income' => $income,
+                    'expenses' => $expenses,
+                    'net' => $income - $expenses,
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /** @param array<string, mixed> $data */
@@ -252,7 +297,8 @@ class RestaurantWalletService
                 ]);
             }
 
-            $earned = (int) $this->digitalReceipts($lockedRestaurant)->sum('food_orders.item_subtotal');
+            $earned = (int) $this->digitalReceipts($lockedRestaurant)
+                ->sum(DB::raw('food_orders.item_subtotal - food_orders.discount_amount'));
             $reserved = (int) $lockedRestaurant->payouts()
                 ->whereIn('status', ['processing', 'succeeded'])
                 ->sum('amount');

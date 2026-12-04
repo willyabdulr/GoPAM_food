@@ -30,6 +30,57 @@
     <a class="metric-card admin-shortcut" href="{{ route('admin.transactions.index') }}"><span>Keuangan platform</span><strong>Buka</strong><small class="metric-positive">Pembayaran dan pencairan</small></a>
 </section>
 
+<section class="admin-daily-chart-grid" aria-label="Grafik harian platform">
+    <article class="panel admin-daily-chart">
+        <div class="panel-heading"><div><h2>Pesanan harian</h2><p>Pesanan dibuat dan dibatalkan · 7 hari</p></div></div>
+        @php($maxOrders = max((int) $dailyMetrics->max('orders'), 1))
+        <div class="chart">
+            <div class="chart-axis"><span>{{ number_format($maxOrders) }}</span><span>0</span></div>
+            <div class="chart-bars">
+                @foreach ($dailyMetrics as $day)
+                    <div class="chart-column">
+                        <div class="chart-bar {{ $day['cancelled'] > 0 ? 'chart-bar-loss' : '' }}" style="height: {{ max(5, (int) round($day['orders'] / $maxOrders * 100)) }}%" title="{{ $day['orders'] }} pesanan · {{ $day['cancelled'] }} dibatalkan"></div>
+                        <span>{{ $day['label'] }}</span>
+                        <small class="admin-chart-detail">{{ $day['orders'] }} / {{ $day['cancelled'] }} batal</small>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </article>
+    <article class="panel admin-daily-chart">
+        <div class="panel-heading"><div><h2>Pembayaran terverifikasi</h2><p>Transaksi digital aktual · 7 hari</p></div></div>
+        @php($maxPayments = max((int) $dailyMetrics->max('payments'), 1))
+        <div class="chart">
+            <div class="chart-axis"><span>Rp{{ number_format($maxPayments, 0, ',', '.') }}</span><span>Rp0</span></div>
+            <div class="chart-bars">
+                @foreach ($dailyMetrics as $day)
+                    <div class="chart-column">
+                        <div class="chart-bar chart-bar-current" style="height: {{ max(5, (int) round($day['payments'] / $maxPayments * 100)) }}%" title="Rp{{ number_format($day['payments'], 0, ',', '.') }}"></div>
+                        <span>{{ $day['label'] }}</span>
+                        <small class="admin-chart-detail">Rp{{ number_format($day['payments'], 0, ',', '.') }}</small>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </article>
+    <article class="panel admin-daily-chart">
+        <div class="panel-heading"><div><h2>Waktu pengantaran</h2><p>Penjemputan sampai diterima · 7 hari</p></div></div>
+        @php($maxDeliveryMinutes = max((int) $dailyMetrics->max('average_delivery_minutes'), 1))
+        <div class="chart">
+            <div class="chart-axis"><span>{{ $maxDeliveryMinutes }} mnt</span><span>0 mnt</span></div>
+            <div class="chart-bars">
+                @foreach ($dailyMetrics as $day)
+                    <div class="chart-column">
+                        <div class="chart-bar {{ ($day['average_delivery_minutes'] ?? 0) > 30 ? 'chart-bar-loss' : '' }}" style="height: {{ max(5, (int) round(($day['average_delivery_minutes'] ?? 0) / $maxDeliveryMinutes * 100)) }}%" title="{{ $day['average_delivery_minutes'] === null ? 'Belum ada data' : $day['average_delivery_minutes'].' menit' }}"></div>
+                        <span>{{ $day['label'] }}</span>
+                        <small class="admin-chart-detail">{{ $day['average_delivery_minutes'] === null ? '—' : $day['average_delivery_minutes'].' mnt' }} · {{ $day['delivered'] }} order</small>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </article>
+</section>
+
 <section class="panel admin-section">
     <div class="panel-heading">
         <div><h2>Pesanan terbaru</h2><p>Aktivitas pesanan dari semua restoran.</p></div>

@@ -91,6 +91,26 @@
             @endforelse
         </div>
     </article>
+
+    <article class="panel revenue-panel">
+        <div class="panel-heading">
+            <div><h2>Grafik laba / rugi harian</h2><p>Penerimaan bersih setelah promo dikurangi biaya yang dicatat.</p></div>
+            <span class="small-chip">7 hari terakhir</span>
+        </div>
+        @php($maxNet = max((int) $dailyProfitLoss->max(fn ($day) => abs($day['net'])), 1))
+        <div class="chart">
+            <div class="chart-axis"><span>Rp{{ number_format($maxNet, 0, ',', '.') }}</span><span>Rp0</span></div>
+            <div class="chart-bars">
+                @foreach ($dailyProfitLoss as $day)
+                    <div class="chart-column">
+                        <div class="chart-bar {{ $day['net'] < 0 ? 'chart-bar-loss' : '' }}" style="height: {{ max(8, (int) round(abs($day['net']) / $maxNet * 100)) }}%" title="{{ $day['net'] < 0 ? 'Rugi' : 'Laba' }} Rp{{ number_format(abs($day['net']), 0, ',', '.') }}&#10;Penerimaan Rp{{ number_format($day['income'], 0, ',', '.') }}&#10;Biaya Rp{{ number_format($day['expenses'], 0, ',', '.') }}"></div>
+                        <span>{{ $day['label'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+        <p class="finance-chart-note">Angka ini estimasi operasional dari pesanan yang diterima setelah diskon dikurangi biaya yang dicatat pada aplikasi. Catat seluruh biaya agar hasilnya lengkap.</p>
+    </article>
 </section>
 
 <section class="panel recent-panel">

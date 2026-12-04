@@ -18,6 +18,38 @@ class DashboardController extends Controller
     public function index(): View
     {
         $activeOrders = ['confirmed', 'preparing', 'ready_for_pickup', 'picked_up'];
+        $from = today()->subDays(6);
+        $ordersForCharts = FoodOrder::query()
+            ->whereBetween('created_at', [$from->copy()->startOfDay(), now()])
+            ->get(['created_at', 'status']);
+        $paymentsForCharts = Payment::query()
+            ->where('status', 'paid')
+            ->where('provider', '!=', 'GoPAM Demo')
+            ->whereBetween('paid_at', [$from->copy()->startOfDay(), now()])
+            ->get(['paid_at', 'amount']);
+        $deliveriesForCharts = FoodOrder::query()
+            ->where('status', 'delivered')
+            ->whereNotNull('picked_up_at')
+            ->whereBetween('delivered_at', [$from->copy()->startOfDay(), now()])
+            ->get(['delivered_at', 'picked_up_at']);
+        $dailyMetrics = collect(range(6, 0))->map(function (int $daysAgo) use ($ordersForCharts, $paymentsForCharts, $deliveriesForCharts): array {
+            $date = today()->subDays($daysAgo);
+            $dateText = $date->toDateString();
+            $orders = $ordersForCharts->filter(fn (FoodOrder $order): bool => $order->created_at->toDateString() === $dateText);
+            $payments = $paymentsForCharts->filter(fn (Payment $payment): bool => $payment->paid_at?->toDateString() === $dateText);
+            $deliveries = $deliveriesForCharts->filter(fn (FoodOrder $order): bool => $order->delivered_at->toDateString() === $dateText);
+            $durations = $deliveries->map(fn (FoodOrder $order): int => $order->picked_up_at->diffInMinutes($order->delivered_at));
+
+            return [
+                'date' => $dateText,
+                'label' => $date->locale('id')->translatedFormat('d M'),
+                'orders' => $orders->count(),
+                'cancelled' => $orders->where('status', 'cancelled')->count(),
+                'payments' => (int) $payments->sum('amount'),
+                'delivered' => $deliveries->count(),
+                'average_delivery_minutes' => $durations->isEmpty() ? null : (int) round((float) $durations->average()),
+            ];
+        })->values();
 
         return view('admin.dashboard', [
             'summary' => [
@@ -36,6 +68,7 @@ class DashboardController extends Controller
                 ->latest('id')
                 ->limit(8)
                 ->get(),
+            'dailyMetrics' => $dailyMetrics,
             'activities' => AdminActivityLog::query()->with('actor')->latest('id')->limit(8)->get(),
         ]);
     }

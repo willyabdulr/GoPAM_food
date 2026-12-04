@@ -14,6 +14,7 @@ class FoodOrder extends Model
 
     protected $fillable = [
         'user_id', 'restaurant_id', 'courier_id', 'code', 'customer_name', 'customer_phone',
+        'promotion_id', 'promotion_title', 'promotion_code',
         'delivery_address', 'delivery_latitude', 'delivery_longitude', 'customer_note',
         'item_subtotal', 'delivery_fee', 'service_fee', 'discount_amount', 'grand_total',
         'delivery_distance_km', 'courier_earning',
@@ -50,6 +51,11 @@ class FoodOrder extends Model
     public function restaurant(): BelongsTo
     {
         return $this->belongsTo(Restaurant::class);
+    }
+
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(RestaurantPromotion::class, 'promotion_id');
     }
 
     public function courier(): BelongsTo

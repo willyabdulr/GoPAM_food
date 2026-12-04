@@ -50,6 +50,10 @@ class OrderResource extends JsonResource
             'cod_restaurant_paid_at' => $this->cod_restaurant_paid_at?->toIso8601String(),
             'cod_customer_paid_at' => $this->cod_customer_paid_at?->toIso8601String(),
             'discount_amount' => $this->discount_amount,
+            'promotion' => $this->promotion_title === null ? null : [
+                'title' => $this->promotion_title,
+                'code' => $this->promotion_code,
+            ],
             'grand_total' => $this->grand_total,
             'eta_minute' => $this->eta_minute,
             'eta_latest' => $this->eta_latest,

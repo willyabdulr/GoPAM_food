@@ -46,6 +46,7 @@ class DashboardController extends Controller
             'recentOrders' => (clone $orders)->with(['customer', 'items'])->latest('id')->limit(5)->get(),
             'popularItems' => $popularItems,
             'dailyRevenue' => $dailyRevenue,
+            'dailyProfitLoss' => collect($walletService->dailyProfitLoss($restaurant)),
         ]);
     }
 

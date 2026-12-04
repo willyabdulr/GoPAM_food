@@ -45,4 +45,14 @@ class Restaurant extends Model
     {
         return $this->hasMany(RestaurantPayout::class);
     }
+
+    public function promotions(): HasMany
+    {
+        return $this->hasMany(RestaurantPromotion::class);
+    }
+
+    public function expenses(): HasMany
+    {
+        return $this->hasMany(RestaurantExpense::class);
+    }
 }

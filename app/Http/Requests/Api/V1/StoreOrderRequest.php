@@ -25,6 +25,7 @@ class StoreOrderRequest extends FormRequest
     {
         return [
             'restaurant_id' => ['required', 'integer', 'exists:restaurants,id'],
+            'promotion_id' => ['nullable', 'integer', 'exists:restaurant_promotions,id'],
             'customer_phone' => ['required', 'string', 'max:30'],
             'delivery_address' => ['required', 'string', 'max:1000'],
             'delivery_latitude' => ['required', 'numeric', 'between:-90,90'],

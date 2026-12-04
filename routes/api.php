@@ -52,6 +52,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/menu-items', [PartnerController::class, 'storeMenuItem']);
             Route::put('/menu-items/{menuItem}', [PartnerController::class, 'updateMenuItem']);
             Route::delete('/menu-items/{menuItem}', [PartnerController::class, 'deleteMenuItem']);
+            Route::get('/promotions', [PartnerController::class, 'promotions']);
+            Route::post('/promotions', [PartnerController::class, 'storePromotion']);
+            Route::patch('/promotions/{promotion}', [PartnerController::class, 'updatePromotion']);
+            Route::post('/expenses', [PartnerController::class, 'storeExpense']);
+            Route::delete('/expenses/{expense}', [PartnerController::class, 'deleteExpense']);
         });
 
         Route::prefix('courier')->middleware('role:courier')->group(function (): void {
